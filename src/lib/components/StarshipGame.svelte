@@ -12,6 +12,21 @@
 
   export let gameMode: "space" | "ground" = "space"
 
+  // Shown on the menu and the pause screen
+  const controlsList = [
+    { keys: "W/S", action: "Forward/Back" },
+    { keys: "A/D", action: "Strafe Left/Right" },
+    { keys: "Mouse", action: "Aim" },
+    { keys: "Shift/Click", action: "Fire" },
+    {
+      keys: "Space/Right-Click",
+      action: gameMode === "ground" ? "Jetpack" : "Boost",
+    },
+    { keys: "Q/E", action: "Barrel Roll / Dodge" },
+    { keys: "↑/↓, 1-5, Scroll", action: "Switch Weapons" },
+    { keys: "ESC", action: "Pause" },
+  ]
+
   // Hide sidebar when actively playing, show on menu screens
   $: hideSidebar.set(hasStartedGame && !showMapSelector)
   $: if (mouseSettingsLoaded) {
@@ -5389,20 +5404,11 @@
               <div class="card-body p-4">
                 <h3 class="font-semibold mb-2 text-sm">Controls:</h3>
                 <ul class="space-y-1 text-xs">
-                  <li><kbd class="kbd-custom">W/S</kbd> - Forward/Back</li>
-                  <li><kbd class="kbd-custom">A/D</kbd> - Strafe Left/Right</li>
-                  <li><kbd class="kbd-custom">Mouse</kbd> - Aim</li>
-                  <li><kbd class="kbd-custom">Shift/Click</kbd> - Fire</li>
-                  <li>
-                    <kbd class="kbd-custom">Space/Right-Click</kbd> - Boost
-                  </li>
-                  <li>
-                    <kbd class="kbd-custom">Q/E</kbd> - Barrel Roll / Dodge
-                  </li>
-                  <li>
-                    <kbd class="kbd-custom">↑/↓, 1-5, Scroll</kbd> - Switch Weapons
-                  </li>
-                  <li><kbd class="kbd-custom">ESC</kbd> - Pause</li>
+                  {#each controlsList as control (control.keys)}
+                    <li>
+                      <kbd class="kbd-custom">{control.keys}</kbd> - {control.action}
+                    </li>
+                  {/each}
                 </ul>
               </div>
             </div>
@@ -5930,7 +5936,9 @@
           </div>
         </div>
         <div class="text-xs text-gray-400 mt-2">
-          ↑↓ weapons | Space {gameMode === "ground" ? "jetpack" : "boost"}
+          ↑↓ weapons | Space/R-Click {gameMode === "ground"
+            ? "jetpack"
+            : "boost"}
         </div>
       </div>
     {/if}
@@ -5939,23 +5947,35 @@
       <div
         class="absolute inset-0 z-20 flex items-center justify-center bg-black/70"
       >
-        <div class="text-center text-white space-y-6">
-          <h1 class="text-6xl font-bold">PAUSED</h1>
-          <button
-            class="btn btn-primary btn-lg text-xl px-8"
-            on:click={() => {
-              isPlaying = true
-              renderer.domElement.requestPointerLock()
-            }}>RESUME</button
-          >
-          <button
-            class="btn btn-warning btn-lg text-xl px-8 block mx-auto"
-            on:click={startGame}>RESTART</button
-          >
-          <button
-            class="btn btn-ghost btn-lg text-xl px-8 block mx-auto"
-            on:click={() => (showMapSelector = true)}>MENU</button
-          >
+        <div class="flex flex-col md:flex-row items-center gap-10 text-white">
+          <div class="text-center space-y-6">
+            <h1 class="text-6xl font-bold">PAUSED</h1>
+            <button
+              class="btn btn-primary btn-lg text-xl px-8"
+              on:click={() => {
+                isPlaying = true
+                renderer.domElement.requestPointerLock()
+              }}>RESUME</button
+            >
+            <button
+              class="btn btn-warning btn-lg text-xl px-8 block mx-auto"
+              on:click={startGame}>RESTART</button
+            >
+            <button
+              class="btn btn-ghost btn-lg text-xl px-8 block mx-auto"
+              on:click={() => (showMapSelector = true)}>MENU</button
+            >
+          </div>
+          <div class="bg-black/60 border border-white/20 rounded-xl p-5">
+            <h3 class="font-semibold mb-3">Controls</h3>
+            <ul class="space-y-2 text-sm">
+              {#each controlsList as control (control.keys)}
+                <li>
+                  <kbd class="kbd-custom">{control.keys}</kbd> - {control.action}
+                </li>
+              {/each}
+            </ul>
+          </div>
         </div>
       </div>
     {/if}
