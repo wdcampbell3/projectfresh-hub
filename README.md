@@ -255,6 +255,8 @@ Not sure where something is? Ask Claude: _"Where is the code for the Pong paddle
 
 Built with ❤️ (and a lot of prompting) by **Dougie** · [projectfresh.com](http://www.projectfresh.com)
 
+Open source under the [MIT License](LICENSE). Started from Steve Cosman's [SvelteKit starter](https://github.com/CriticalMoments/CMSaasStarter).
+
 **Have fun. Break things. Make something weird.** 🚀
 
 </div>
