@@ -14,6 +14,13 @@
 
   // Hide sidebar when actively playing, show on menu screens
   $: hideSidebar.set(hasStartedGame && !showMapSelector)
+  $: if (mouseSettingsLoaded) {
+    localStorage.setItem("starship_mouseInput", gameConfig.mouseInput)
+    localStorage.setItem(
+      "starship_mouseSensitivity",
+      String(gameConfig.mouseSensitivity),
+    )
+  }
 
   onDestroy(() => {
     hideSidebar.set(false)
@@ -173,6 +180,10 @@
   let isFingerOnTrackpad = false // Detect if finger is still touching
   const trackpadLiftThreshold = 80 // ms - if no movement for this long, finger lifted
 
+  let mouseSettingsLoaded = false
+  let lastWheelTime = 0
+  const wheelCooldown = 150 // ms - one weapon switch per wheel flick
+
   function getEffectiveInputType(): "trackpad" | "external" {
     if (gameConfig.mouseInput === "auto") {
       return detectedInputType === "unknown" ? "external" : detectedInputType
@@ -188,7 +199,7 @@
     playerDamage: 25,
     enemySpeed: 8.0,
     enemyFireRate: 2000,
-    mouseSensitivity: 1.0, // Default to 1.0 (comfortable), range 0.5-2.0
+    mouseSensitivity: 1.0, // Default to 1.0 (comfortable), range 0.2-3.0
     autoMoveSpeed: gameMode === "ground" ? "off" : "medium", // Default off for ground mode
     groundSpeed: "normal", // Default ground movement speed
     mouseInput: "auto", // Auto-detect trackpad vs external mouse
@@ -502,6 +513,7 @@
   let mouseMovement = { x: 0, y: 0 }
   let isPointerLocked = false
   let isMouseDown = false // For continuous fire with mouse button
+  let isRightMouseDown = false // Right button = boost (held keeps jetpack climbing)
 
   // Enemies
   type EnemyType = "basic" | "fast" | "tank" | "boss"
@@ -939,6 +951,23 @@
 
     // Initial call handled by reactive statement below
 
+    // Restore saved mouse settings
+    const savedInput = localStorage.getItem("starship_mouseInput")
+    if (
+      savedInput === "auto" ||
+      savedInput === "external" ||
+      savedInput === "trackpad"
+    ) {
+      gameConfig.mouseInput = savedInput
+    }
+    const savedSensitivity = parseFloat(
+      localStorage.getItem("starship_mouseSensitivity") ?? "",
+    )
+    if (savedSensitivity >= 0.2 && savedSensitivity <= 3) {
+      gameConfig.mouseSensitivity = savedSensitivity
+    }
+    mouseSettingsLoaded = true
+
     window.addEventListener("keydown", handleKeyDown)
     window.addEventListener("keyup", handleKeyUp)
     window.addEventListener("mousemove", handleMouseMove)
@@ -947,6 +976,8 @@
     window.addEventListener("wheel", handleWheel, { passive: false })
     window.addEventListener("contextmenu", handleContextMenu)
     window.addEventListener("resize", handleResize)
+    window.addEventListener("blur", releaseAllInputs)
+    document.addEventListener("visibilitychange", handleVisibilityChange)
     document.addEventListener("pointerlockchange", handlePointerLockChange)
 
     animate()
@@ -963,6 +994,8 @@
       window.removeEventListener("wheel", handleWheel)
       window.removeEventListener("contextmenu", handleContextMenu)
       window.removeEventListener("resize", handleResize)
+      window.removeEventListener("blur", releaseAllInputs)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
       document.removeEventListener("pointerlockchange", handlePointerLockChange)
       cancelAnimationFrame(animationId)
 
@@ -2308,15 +2341,9 @@
       isFiring = true
     } // Shift for firing
     // Spacebar activates boost if charges available
-    if (e.key === " " && boostCharges > 0 && !boostActive) {
+    if (e.key === " ") {
       e.preventDefault()
-      boostCharges--
-      boostActive = true
-      boostEndTime = Date.now() + boostDuration
-      const msg =
-        gameMode === "ground" ? "JETPACK ACTIVATED!" : "BOOST ACTIVATED!"
-      powerUpAlert = { message: msg, color: "#44ffff", timestamp: Date.now() }
-      soundManager.playBoost()
+      activateBoost()
     }
     if (e.key >= "1" && e.key <= "5") {
       const i = parseInt(e.key) - 1
@@ -2338,6 +2365,29 @@
     if (e.key === "Escape" && isPlaying) {
       returnToMenu()
     }
+  }
+
+  function activateBoost() {
+    if (boostCharges <= 0 || boostActive) return
+    boostCharges--
+    boostActive = true
+    boostEndTime = Date.now() + boostDuration
+    const msg =
+      gameMode === "ground" ? "JETPACK ACTIVATED!" : "BOOST ACTIVATED!"
+    powerUpAlert = { message: msg, color: "#44ffff", timestamp: Date.now() }
+    soundManager.playBoost()
+  }
+
+  // Release everything held - keyup/mouseup events are lost when focus leaves the page
+  function releaseAllInputs() {
+    keys = {}
+    isFiring = false
+    isMouseDown = false
+    isRightMouseDown = false
+  }
+
+  function handleVisibilityChange() {
+    if (document.hidden) releaseAllInputs()
   }
 
   function handleKeyUp(e: KeyboardEvent) {
@@ -2385,21 +2435,32 @@
     }
 
     // Store raw mouse delta - sensitivity applied in updatePlayer only
-    mouseMovement.x = e.movementX
-    mouseMovement.y = e.movementY
+    // Accumulate (several events can arrive per frame); reset after use in updatePlayer
+    mouseMovement.x += e.movementX
+    mouseMovement.y += e.movementY
   }
 
-  function handleMouseDown() {
-    if (isPlaying && isPointerLocked) isMouseDown = true
+  function handleMouseDown(e: MouseEvent) {
+    if (!isPlaying || !isPointerLocked) return
+    if (e.button === 0) isMouseDown = true // Left = fire
+    if (e.button === 2) {
+      // Right = boost
+      isRightMouseDown = true
+      activateBoost()
+    }
   }
-  function handleMouseUp() {
-    isMouseDown = false
+  function handleMouseUp(e: MouseEvent) {
+    if (e.button === 0) isMouseDown = false
+    if (e.button === 2) isRightMouseDown = false
   }
 
   // Scroll wheel to cycle weapons (like arrow keys)
   function handleWheel(e: WheelEvent) {
     if (!isPlaying || !isPointerLocked || weaponInventory.length <= 1) return
     e.preventDefault()
+    const now = Date.now()
+    if (now - lastWheelTime < wheelCooldown) return
+    lastWheelTime = now
     if (e.deltaY > 0) {
       // Scroll down = next weapon (like ArrowDown)
       currentWeaponIndex = (currentWeaponIndex + 1) % weaponInventory.length
@@ -2412,18 +2473,15 @@
     flashSelectedWeapon()
   }
 
-  // Right-click to cycle to next weapon (for users without scroll wheel)
+  // Right button boosts (see handleMouseDown) - just suppress the browser menu
   function handleContextMenu(e: MouseEvent) {
     if (!isPlaying || !isPointerLocked) return
     e.preventDefault()
-    if (weaponInventory.length > 1) {
-      currentWeaponIndex = (currentWeaponIndex + 1) % weaponInventory.length
-      flashSelectedWeapon()
-    }
   }
 
   function handlePointerLockChange() {
     isPointerLocked = document.pointerLockElement === renderer.domElement
+    if (!isPointerLocked) releaseAllInputs()
     if (!isPointerLocked && isPlaying && hasStartedGame) returnToMenu()
   }
 
@@ -3314,7 +3372,7 @@
     if (gameMode === "ground") {
       // Gravity (only apply if NOT boosting)
       if (boostActive) {
-        if (keys[" "]) {
+        if (keys[" "] || isRightMouseDown) {
           // Fly up!
           target.add(up.clone().multiplyScalar(acceleration))
         }
@@ -4204,7 +4262,6 @@
     movementSamples = []
     lastMovementTime = 0
     isFingerOnTrackpad = false
-    gameConfig.mouseInput = "auto"
     detectedInputType = "unknown"
     killsSinceLastDrop = 0
     velocity.set(0, 0, 0)
@@ -5282,12 +5339,28 @@
                     >
                     <input
                       type="range"
-                      min="0.5"
-                      max="2.0"
+                      min="0.2"
+                      max="3.0"
                       step="0.1"
                       bind:value={gameConfig.mouseSensitivity}
                       class="range range-xs range-warning"
                     />
+                  </div>
+                  <div>
+                    <label class="label text-xs" for="mouse-input-select"
+                      >Pointing Device</label
+                    >
+                    <select
+                      id="mouse-input-select"
+                      bind:value={gameConfig.mouseInput}
+                      class="select select-xs select-bordered w-full"
+                    >
+                      <option value="auto">Auto-detect</option>
+                      <option value="external">Mouse (direct aim)</option>
+                      <option value="trackpad"
+                        >Trackpad (hold to keep turning)</option
+                      >
+                    </select>
                   </div>
                   <div>
                     <label class="label text-xs"
@@ -5320,12 +5393,14 @@
                   <li><kbd class="kbd-custom">A/D</kbd> - Strafe Left/Right</li>
                   <li><kbd class="kbd-custom">Mouse</kbd> - Aim</li>
                   <li><kbd class="kbd-custom">Shift/Click</kbd> - Fire</li>
-                  <li><kbd class="kbd-custom">Space</kbd> - Boost</li>
+                  <li>
+                    <kbd class="kbd-custom">Space/Right-Click</kbd> - Boost
+                  </li>
                   <li>
                     <kbd class="kbd-custom">Q/E</kbd> - Barrel Roll / Dodge
                   </li>
                   <li>
-                    <kbd class="kbd-custom">↑/↓ or 1-5</kbd> - Switch Weapons
+                    <kbd class="kbd-custom">↑/↓, 1-5, Scroll</kbd> - Switch Weapons
                   </li>
                   <li><kbd class="kbd-custom">ESC</kbd> - Pause</li>
                 </ul>
