@@ -120,6 +120,9 @@
   }
 
   let savedMaps = $state<MapData[]>([])
+  let builtInMaps = $state<MapData[]>([])
+  let showDuplicateModal = $state(false)
+  let isLoadingBuiltInMaps = $state(false)
   let currentMapId = $state<string | null>(null)
   let selectedGame = $state("all")
   let currentMapName = $state<string>("")
@@ -147,6 +150,8 @@
   // First-person mode (POV Mode)
   let isFirstPersonMode = $state(false)
   let isPOVPaused = $state(false) // Track if POV mode is paused
+  let fpLookSensitivity = $state(1.0) // POV mouse-look multiplier (0.2-3.0), saved to localStorage
+  let fpLookSettingLoaded = false
   let fpPosition = new THREE.Vector3(0, 10, 0) // Start at height 10 (drop from sky)
   let fpVelocity = new THREE.Vector3(0, 0, 0) // Velocity for jumping and falling
   let fpYaw = 0
@@ -223,6 +228,13 @@
     return shuffled
   }
 
+  $effect(() => {
+    const value = fpLookSensitivity
+    if (fpLookSettingLoaded) {
+      localStorage.setItem("worldBuilder_lookSensitivity", String(value))
+    }
+  })
+
   onMount(() => {
     const init = async () => {
       // Randomize the catalog order
@@ -230,6 +242,12 @@
 
       // Load saved maps from localStorage
       loadMapsFromStorage()
+
+      const savedLook = parseFloat(
+        localStorage.getItem("worldBuilder_lookSensitivity") ?? "",
+      )
+      if (savedLook >= 0.2 && savedLook <= 3) fpLookSensitivity = savedLook
+      fpLookSettingLoaded = true
 
       initScene()
       animate()
@@ -1682,6 +1700,48 @@
     URL.revokeObjectURL(url)
   }
 
+  async function openDuplicateModal() {
+    showDuplicateModal = true
+    if (builtInMaps.length > 0 || isLoadingBuiltInMaps) return
+    isLoadingBuiltInMaps = true
+    try {
+      const response = await fetch("/api/maps")
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      // Skip the default files - they duplicate Nature Town and Crazy Space
+      const files = ((await response.json()) as string[]).filter(
+        (f) => f !== "default_map.json" && f !== "Default_Space.json",
+      )
+      const maps = await Promise.all(
+        files.map(async (file) => {
+          const res = await fetch(`/3d-maps/${file}`)
+          if (!res.ok) return null
+          const data: MapData = await res.json()
+          return { ...data, name: data.name ?? file.replace(/\.json$/, "") }
+        }),
+      )
+      builtInMaps = maps.filter((m): m is MapData => m !== null)
+    } catch (error) {
+      console.error("Failed to load built-in maps:", error)
+    } finally {
+      isLoadingBuiltInMaps = false
+    }
+  }
+
+  async function duplicateBuiltInMap(source: MapData) {
+    const now = Date.now()
+    const mapData: MapData = {
+      ...$state.snapshot(source),
+      id: `map_${now}`,
+      name: `${source.name} (Copy)`,
+      created: now,
+      modified: now,
+    }
+    savedMaps = [...savedMaps, mapData]
+    saveMapsToStorage()
+    showDuplicateModal = false
+    await loadMap(mapData.id)
+  }
+
   async function importMap() {
     const input = document.createElement("input")
     input.type = "file"
@@ -2445,7 +2505,7 @@
     )
       return
 
-    const sensitivity = 0.002
+    const sensitivity = 0.002 * fpLookSensitivity
     fpYaw -= event.movementX * sensitivity
     fpPitch -= event.movementY * sensitivity
     fpPitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, fpPitch))
@@ -3657,7 +3717,73 @@
           >
             📥 Import
           </button>
+          <button
+            class="btn btn-sm btn-secondary-custom flex-1"
+            onclick={openDuplicateModal}
+            title="Copy one of the preloaded maps into your saved maps"
+          >
+            📋 Duplicate Existing
+          </button>
         </div>
+
+        {#if showDuplicateModal}
+          <div class="modal modal-open" role="dialog">
+            <div class="modal-box max-w-3xl">
+              <h3 class="text-lg font-bold mb-1">Duplicate an existing map</h3>
+              <p class="text-xs opacity-70 mb-4">
+                Pick a preloaded map. A copy is added to your saved maps and
+                opened for editing.
+              </p>
+              {#if isLoadingBuiltInMaps}
+                <div class="flex justify-center py-12">
+                  <span class="loading loading-spinner loading-lg"></span>
+                </div>
+              {:else if builtInMaps.length === 0}
+                <div class="text-sm opacity-70 text-center py-12">
+                  Couldn't load the preloaded maps.
+                </div>
+              {:else}
+                <div
+                  class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[60vh] overflow-y-auto pr-1"
+                >
+                  {#each builtInMaps as map (map.id)}
+                    <button
+                      class="card bg-base-200 hover:ring-2 hover:ring-primary text-left overflow-hidden transition"
+                      onclick={() => duplicateBuiltInMap(map)}
+                    >
+                      {#if map.thumbnail}
+                        <img
+                          src={map.thumbnail}
+                          alt={map.name}
+                          class="w-full aspect-video object-cover"
+                        />
+                      {:else}
+                        <div class="w-full aspect-video bg-base-300"></div>
+                      {/if}
+                      <div class="p-2">
+                        <div class="font-semibold text-sm">{map.name}</div>
+                        <div class="text-xs opacity-60">
+                          {map.objects.length} objects
+                        </div>
+                      </div>
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+              <div class="modal-action">
+                <button
+                  class="btn btn-sm"
+                  onclick={() => (showDuplicateModal = false)}>Cancel</button
+                >
+              </div>
+            </div>
+            <button
+              class="modal-backdrop"
+              aria-label="Close"
+              onclick={() => (showDuplicateModal = false)}
+            ></button>
+          </div>
+        {/if}
 
         <!-- Divider -->
         <div class="divider my-4"></div>
@@ -3778,8 +3904,26 @@
           <p><strong>Camera Rotate:</strong> Drag background</p>
           <p>
             <strong>Camera Pan:</strong> Hold
-            <kbd class="kbd-custom">Space</kbd> + Drag
+            <kbd class="kbd-custom">Space</kbd> + Drag, or right-drag with a mouse
           </p>
+          <p><strong>Camera Zoom:</strong> Scroll, or middle-drag</p>
+        </div>
+
+        <div class="form-control mb-6">
+          <label class="label" for="pov-look-sensitivity">
+            <span class="label-text font-semibold"
+              >POV Mouse Sensitivity: {fpLookSensitivity.toFixed(1)}</span
+            >
+          </label>
+          <input
+            id="pov-look-sensitivity"
+            type="range"
+            min="0.2"
+            max="3.0"
+            step="0.1"
+            bind:value={fpLookSensitivity}
+            class="range range-xs"
+          />
         </div>
 
         <h2 class="text-2xl font-bold mb-4">Environment</h2>
@@ -3972,7 +4116,8 @@
                 />
 
                 <strong>Camera Controls:</strong><br />
-                10. Hold <kbd class="kbd-custom">Space</kbd> + drag to pan<br />
+                10. Hold <kbd class="kbd-custom">Space</kbd> + drag to pan (or
+                right-drag with a mouse)<br />
                 11. Scroll to zoom in/out
               </p>
             </div>

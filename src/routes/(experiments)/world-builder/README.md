@@ -14,11 +14,12 @@ A Minecraft-style 3D world builder with 234+ models!
 ### 🎮 Controls
 
 - **Left Click**: Place selected object
-- **Right Click**: Delete object under cursor
 - **Press R**: Rotate object before placing (45° increments)
 - **Press G**: Toggle grid snap on/off
 - **Mouse Drag**: Rotate camera view (orbit controls)
-- **Scroll**: Zoom in/out
+- **Right-Drag** (mouse) or **Space + Drag**: Pan camera
+- **Scroll** or **Middle-Drag**: Zoom in/out
+- **Delete/Backspace**: Remove selected object
 
 ### 🔧 Building System
 
