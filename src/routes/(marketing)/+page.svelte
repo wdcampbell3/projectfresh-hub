@@ -91,7 +91,11 @@
         Vibe Coded—100% AI Chat-Prompted—Game Experiments!
       </p>
       <div class="italic opacity-80 mt-2">
-        This project is open source and great for beginners.<br /><br />
+        This project is <a
+          class="underline hover:opacity-100 font-medium"
+          href="https://github.com/wdcampbell3/projectfresh-hub"
+          target="_blank">open source</a
+        > and great for beginners.<br /><br />
         <a
           class="underline hover:opacity-100 font-medium"
           href="https://github.com/wdcampbell3/projectfresh-hub/blob/main/_START_HERE_VIBE_CODERS.md"
