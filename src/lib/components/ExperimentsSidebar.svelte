@@ -2,6 +2,7 @@
   import { page } from "$app/stores"
   import { hideSidebar } from "$lib/stores/gameState"
   import ThemeToggle from "$lib/components/ThemeToggle.svelte"
+  import { mobileGames } from "$lib/mobileGames"
 
   const experiments2D = [
     { name: "Space Invaders", path: "/space-invaders", icon: "👾" },
@@ -73,6 +74,26 @@
         >
           ← Back to Home
         </a>
+
+        <!-- Mobile Games Section -->
+        <div class="mb-6">
+          <h3 class="text-sm font-semibold text-base-content/60 mb-2 px-4">
+            Mobile Games
+          </h3>
+          <ul class="menu gap-2">
+            {#each mobileGames as game}
+              <li>
+                <a
+                  href={game.path}
+                  class="flex items-center gap-3 hover-bg-custom-secondary rounded-lg p-2"
+                >
+                  <span class="text-2xl">{game.name.split(" ")[0]}</span>
+                  <span>{game.name.split(" ").slice(1).join(" ")}</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </div>
 
         <!-- 3D Games Section -->
         <div class="mb-6">

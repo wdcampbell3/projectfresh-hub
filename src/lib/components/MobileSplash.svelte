@@ -1,22 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte"
+  import { page } from "$app/stores"
+  import { isMobileDevice } from "$lib/mobileDetect"
+  import { mobileGamePaths } from "$lib/mobileGames"
 
   let isMobile = $state(false)
 
   onMount(() => {
-    // Check if device is mobile/tablet
-    const checkMobile = () => {
-      const userAgent = navigator.userAgent.toLowerCase()
-      const isMobileDevice =
-        /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
-          userAgent,
-        )
-      const isTouchDevice =
-        "ontouchstart" in window || navigator.maxTouchPoints > 0
-      const isSmallScreen = window.innerWidth < 1024 // Less than desktop breakpoint
-
-      isMobile = isMobileDevice || (isTouchDevice && isSmallScreen)
-    }
+    const checkMobile = () => (isMobile = isMobileDevice())
 
     checkMobile()
 
@@ -26,7 +17,8 @@
   })
 </script>
 
-{#if isMobile}
+<!-- The homepage and mobile games work on phones; the desktop games are blocked -->
+{#if isMobile && $page.url.pathname !== "/" && !mobileGamePaths.includes($page.url.pathname)}
   <div
     class="fixed inset-0 z-50 flex flex-col"
     style="background-color: #fffdef;"
@@ -49,14 +41,18 @@
         <div class="card-body text-center">
           <div class="text-4xl mb-4">💻</div>
           <h2 class="text-2xl font-bold mb-2" style="color: #660460;">
-            Only Available on Desktop
+            Playable on Desktop Only
           </h2>
           <p class="text-gray-600">
-            These games are designed for keyboard and mouse. Please visit on a
-            desktop computer for the full experience!
+            These games need a keyboard plus a mouse or trackpad. Open this page
+            on a laptop or desktop computer to play!
           </p>
           <div class="divider"></div>
-          <p class="text-sm text-gray-400">Minimum screen width: 1024px</p>
+          <a
+            href="/"
+            class="btn text-white border-none"
+            style="background-color: #660460;">← See all the games</a
+          >
         </div>
       </div>
     </div>

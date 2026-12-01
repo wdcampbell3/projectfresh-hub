@@ -4,7 +4,7 @@
 
 ### Vibe Coded — 100% AI Chat-Prompted — Game Experiments!
 
-**Nine browser games. Zero lines typed by hand. All yours to remix.**
+**Twelve browser games. Zero lines typed by hand. All yours to remix.**
 
 Every game here was built by chatting with [Claude Code](https://code.claude.com/docs/en/quickstart).
 Clone it, run it, then ask Claude to change _anything_ — new power-ups, new maps, whole new games.
@@ -22,6 +22,16 @@ Clone it, run it, then ask Claude to change _anything_ — new power-ups, new ma
 ---
 
 ## 🕹️ What's in the box
+
+### Mobile games — new experimental games designed for phones
+
+They work with a mouse or trackpad too. The rest of the games need a keyboard, so phones see previews of them instead.
+
+| Game                | What it is                                                                      |
+| ------------------- | ------------------------------------------------------------------------------- |
+| 🎅 **Chimney Drop** | Tap to drop presents from Santa's sleigh into chimneys and chain perfect combos |
+| 🪐 **Orbit Hop**    | Tap to slingshot your ship from planet to planet without drifting into the void |
+| 🎨 **Marble Paint** | Draw fading lines to roll each marble into its matching cup                     |
 
 ### 3D games — build a world, then play in it
 
@@ -235,6 +245,7 @@ On an external mouse, open the game settings and set **Pointing Device → Mouse
 | ---------------------------------------- | -------------------------------------------------------- |
 | `src/routes/(marketing)/`                | The homepage                                             |
 | `src/routes/(experiments)/`              | One folder per game                                      |
+| `src/routes/(mobile-games)/`             | One folder per mobile game                               |
 | `src/lib/components/StarshipGame.svelte` | The shared engine behind Starship Flyer and Alien Attack |
 | `static/3d-maps/`                        | The preloaded maps                                       |
 | `static/3d-models/`                      | All the 3D models used by World Builder and the games    |
